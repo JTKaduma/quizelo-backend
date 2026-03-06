@@ -60,6 +60,8 @@ export const createTest = async (req, res, next) => {
 };
 
 export const createQuestion = async (req, res, next) => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
   try {
     if (req.user.role !== "teacher" && req.user.role !== "admin") {
       const error = new Error("User not authorized to make this request");
@@ -67,9 +69,9 @@ export const createQuestion = async (req, res, next) => {
       throw error;
     }
 
-    const { testId, questionText, type, options, points } = req.body;
+    const { id: testId } = req.params;
 
-    const testExists = await Test.findById({ _id: testId });
+    const testExists = await Test.findById(testId).session(session);
 
     if (!testExists) {
       const error = new Error("Test not found!");
@@ -77,25 +79,57 @@ export const createQuestion = async (req, res, next) => {
       throw error;
     }
 
-    const question = await Question.create({
+    const inputQuestions = Array.isArray(req.body.questions)
+      ? req.body.questions
+      : [req.body];
+
+    if (inputQuestions.length === 0) {
+      const error = new Error("At least one question is required");
+      error.statusCode = 400;
+      throw error;
+    }
+
+    const normalizedQuestions = inputQuestions.map((question) => ({
       testId,
-      questionText,
-      type,
-      options,
-      points,
+      questionText: question.questionText,
+      type: question.type,
+      options: question.options,
+      points: question.points,
+    }));
+
+    const createdQuestions = await Question.insertMany(normalizedQuestions, {
+      session,
     });
 
-    await Test.findByIdAndUpdate(testId, {
-      $push: { questions: question._id },
-    });
+    await Test.findByIdAndUpdate(
+      testId,
+      {
+        $push: {
+          questions: {
+            $each: createdQuestions.map((question) => question._id),
+          },
+        },
+      },
+      { session },
+    );
+
+    await session.commitTransaction();
 
     res.status(201).json({
       success: true,
-      message: "Question created and added to Test",
-      data: { question },
+      message: "Questions created and added to Test",
+      data: {
+        count: createdQuestions.length,
+        questions: createdQuestions,
+      },
     });
   } catch (error) {
+    if (session.inTransaction()) {
+      await session.abortTransaction();
+    }
     next(error);
+  } finally {
+    session.endSession();
   }
 };
 

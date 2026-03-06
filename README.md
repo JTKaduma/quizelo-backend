@@ -1,6 +1,6 @@
-# Quiz App Backend
+# Quizelo Backend
 
-Backend API for a quiz/testing platform built with Node.js, Express, MongoDB, and Mongoose.
+Backend API for a Quizelo platform built with Node.js, Express, MongoDB, and Mongoose.
 
 ## Features
 
@@ -92,7 +92,7 @@ Token is returned from `POST /api/v1/auth/sign-in`.
 
 - `POST /api/v1/tests/create` - Create test (teacher/admin)
 - `PATCH /api/v1/tests/:id/publish` - Update/publish test (teacher/admin)
-- `POST /api/v1/tests/:id/questions` - Add question to test (teacher/admin)
+- `POST /api/v1/tests/:id/questions` - Add one or many questions to test (teacher/admin)
 - `POST /api/v1/tests/:id/enroll` - Enroll student by email (teacher/admin)
 - `GET /api/v1/tests/available` - Get available tests by role (auth required)
 
@@ -137,16 +137,30 @@ Token is returned from `POST /api/v1/auth/sign-in`.
 
 ```json
 {
-  "testId": "TEST_OBJECT_ID",
-  "questionText": "What is 2 + 2?",
-  "type": "single",
-  "options": [
-    { "text": "3", "isCorrect": false },
-    { "text": "4", "isCorrect": true }
-  ],
-  "points": 1
+  "questions": [
+    {
+      "questionText": "What is 2 + 2?",
+      "type": "single",
+      "options": [
+        { "text": "3", "isCorrect": false },
+        { "text": "4", "isCorrect": true }
+      ],
+      "points": 1
+    },
+    {
+      "questionText": "The earth is round",
+      "type": "true_false",
+      "options": [
+        { "text": "True", "isCorrect": true },
+        { "text": "False", "isCorrect": false }
+      ],
+      "points": 1
+    }
+  ]
 }
 ```
+
+Legacy single-question body format is still supported for backward compatibility.
 
 ## Error Response Format
 
@@ -175,7 +189,7 @@ backend/
 ## Current Implementation Notes
 
 - `app.js` currently uses a hardcoded port (`5500`) instead of `PORT` from `.env`.
-- `POST /api/v1/tests/:id/questions` reads `testId` from request body.
+- `POST /api/v1/tests/:id/questions` now supports batch insert via `questions: []` and uses `:id` as the test ID.
 - `POST /api/v1/tests/:id/enroll` has query/model mismatches that may affect enrollment flow.
 
 ## License
